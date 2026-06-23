@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acompanhamento de Entregas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #eab308;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'DM Mono', monospace;
+      padding: 2rem;
+    }
+
+    h1, h2, h3 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 1rem;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+      color: var(--text-main);
+    }
+
+    header p {
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    /* Grid de Resumos (KPIs) */
+    .kpi-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      padding: 1.5rem;
+      border-radius: 12px;
+      border: 1px solid #334155;
+    }
+
+    .kpi-card h3 {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .kpi-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-family: 'Syne', sans-serif;
+    }
+
+    /* Dashboard Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      padding: 1.5rem;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      min-height: 320px;
+    }
+
+    .chart-card h2 {
+      margin-bottom: 1rem;
+      font-size: 1.25rem;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    /* Barra de Busca */
+    .search-box {
+      margin-bottom: 1.5rem;
+      width: 100%;
+      max-width: 400px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--bg-card);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: var(--text-main);
+      font-family: inherit;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* Tabela */
+    .table-container {
+      background: var(--bg-card);
+      border-radius: 16px;
+      border: 1px solid #334155;
+      overflow-x: auto;
+      margin-bottom: 2rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    th {
+      background: #1e293b;
+      padding: 1rem;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-bottom: 2px solid #334155;
+      text-transform: uppercase;
+      font-size: 0.8rem;
+    }
+
+    td {
+      padding: 1rem;
+      border-bottom: 1px solid #334155;
+      white-space: nowrap;
+    }
+
+    tr:hover td {
+      background: #273549;
+    }
+
+    /* Badges de Status */
+    .badge {
+      padding: 0.25rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+    .badge-atrasada { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+    .badge-pendente { background: rgba(234, 179, 8, 0.2); color: var(--warning); }
+
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      font-size: 1.2rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>ACOMPANHAMENTO DE ENTREGAS</h1>
+    <p id="update-date">Buscando dados da planilha em tempo real...</p>
+  </header>
+
+  <div class="kpi-container">
+    <div class="kpi-card">
+      <h3>Total de Ordens</h3>
+      <div class="value" id="kpi-total">0</div>
+    </div>
+    <div class="kpi-card">
+      <h3>Atrasadas</h3>
+      <div class="value" style="color: var(--danger)" id="kpi-atrasadas">0</div>
+    </div>
+    <div class="kpi-card">
+      <h3>Pendentes</h3>
+      <div class="value" style="color: var(--warning)" id="kpi-pendentes">0</div>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="chart-card">
+      <h2>Situação das Entregas</h2>
+      <div class="chart-wrapper">
+        <canvas id="chartStatus"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h2>Volume por Comprador</h2>
+      <div class="chart-wrapper">
+        <canvas id="chartComprador"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <h2>Registros Consolidados</h2>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Pesquisar por fornecedor, item, comprador...">
+  </div>
+
+  <div class="table-container">
+    <div id="loadingState" class="loading">Carregando base de dados do Google Sheets...</div>
+    <table id="dataTable" style="display: none;">
+      <thead>
+        <tr>
+          <th>Comprador</th>
+          <th>Fornecedor</th>
+          <th>Ordem</th>
+          <th>Item</th>
+          <th>UN</th>
+          <th>Descrição</th>
+          <th>Solicitado</th>
+          <th>Recebido</th>
+          <th>Saldo Qtd</th>
+          <th>Saldo Vlr</th>
+          <th>Entrega</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    // URL de exportação pública CSV da planilha baseada no ID e GID fornecidos
+    const SHEET_ID = '1g54_SuXIWihVZI1M9A-TRUZrE7bwKc0JHekSz1Kie1M';
+    const GID = '153849549';
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+    let dadosTabela = [];
+    let chartStatusInstance = null;
+    let chartCompradorInstance = null;
+
+    async function buscarDados() {
+      try {
+        const response = await fetch(CSV_URL);
+        const data = await response.text();
+        processarCSV(data);
+      } catch (error) {
+        document.getElementById('loadingState').innerText = 'Erro ao sincronizar dados com o Google Sheets. Verifique o compartilhamento.';
+        console.error(error);
+      }
+    }
+
+    function processarCSV(textoCSV) {
+      // Divide linhas tratando quebras de linha complexas do CSV
+      const linhas = textoCSV.split(/\r?\n/);
+      dadosTabela = [];
+
+      // Ignora a linha 0 (Cabeçalho) e percorre as demais
+      for (let i = 1; i < linhas.length; i++) {
+        if (!linhas[i]) continue;
+        
+        // Separação por vírgula considerando possíveis aspas no texto da descrição
+        const colunas = linhas[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+        
+        if (colunas.length >= 3 && colunas[2].trim() !== "") {
+          dadosTabela.push({
+            comprador: colunas[0]?.replace(/"/g, '').trim(),
+            fornecedor: colunas[1]?.replace(/"/g, '').trim(),
+            ordem: colunas[2]?.replace(/"/g, '').trim(),
+            item: colunas[3]?.replace(/"/g, '').trim(),
+            un: colunas[4]?.replace(/"/g, '').trim(),
+            descricao: colunas[5]?.replace(/"/g, '').trim(),
+            solicitado: colunas[6]?.replace(/"/g, '').trim(),
+            recebido: colunas[7]?.replace(/"/g, '').trim(),
+            saldoQtd: colunas[8]?.replace(/"/g, '').trim(),
+            saldoVlr: colunas[9]?.replace(/"/g, '').trim(),
+            entrega: colunas[10]?.replace(/"/g, '').trim(),
+            status: colunas[11]?.replace(/"/g, '').trim()
+          });
+        }
+      }
+
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('dataTable').style.display = 'table';
+      document.getElementById('update-date').innerText = `Atualizado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`;
+
+      renderizarTabela(dadosTabela);
+      renderizarDashboards(dadosTabela);
+    }
+
+    function renderizarTabela(dados) {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      dados.forEach(item => {
+        const tr = document.createElement('tr');
+        const badgeClass = item.status.toLowerCase() === 'atrasada' ? 'badge-atrasada' : 'badge-pendente';
+
+        tr.innerHTML = `
+          <td>${item.comprador}</td>
+          <td title="${item.fornecedor}">${item.fornecedor.substring(0, 30)}${item.fornecedor.length > 30 ? '...' : ''}</td>
+          <td>${item.ordem}</td>
+          <td>${item.item}</td>
+          <td>${item.un}</td>
+          <td title="${item.descricao}">${item.descricao.substring(0, 40)}${item.descricao.length > 40 ? '...' : ''}</td>
+          <td>${item.solicitado}</td>
+          <td>${item.recebido}</td>
+          <td>${item.saldoQtd}</td>
+          <td>${item.saldoVlr}</td>
+          <td>${item.entrega}</td>
+          <td><span class="badge ${badgeClass}">${item.status}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderizarDashboards(dados) {
+      let atrasadas = 0;
+      let pendentes = 0;
+      let compradoresMap = {};
+
+      dados.forEach(item => {
+        if (item.status.toLowerCase() === 'atrasada') atrasadas++;
+        else if (item.status.toLowerCase() === 'pendente') pendentes++;
+
+        if (item.comprador) {
+          compradoresMap[item.comprador] = (compradoresMap[item.comprador] || 0) + 1;
+        }
+      });
+
+      // Atualiza KPIs numéricos
+      document.getElementById('kpi-total').innerText = dados.length;
+      document.getElementById('kpi-atrasadas').innerText = atrasadas;
+      document.getElementById('kpi-pendentes').innerText = pendentes;
+
+      // Destruir instâncias anteriores se houver reinicialização por filtro
+      if(chartStatusInstance) chartStatusInstance.destroy();
+      if(chartCompradorInstance) chartCompradorInstance.destroy();
+
+      // Gráfico de Status (Pizza)
+      const ctxStatus = document.getElementById('chartStatus').getContext('2d');
+      chartStatusInstance = new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+          labels: ['Atrasadas', 'Pendentes'],
+          datasets: [{
+            data: [atrasadas, pendentes],
+            backgroundColor: ['#ef4444', '#eab308'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#f8fafc', font: { family: 'DM Mono' } } }
+          }
+        }
+      });
+
+      // Gráfico de Compradores (Barras)
+      const ctxComprador = document.getElementById('chartComprador').getContext('2d');
+      chartCompradorInstance = new Chart(ctxComprador, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(compradoresMap),
+          datasets: [{
+            label: 'Itens',
+            data: Object.values(compradoresMap),
+            backgroundColor: '#3b82f6',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#f8fafc', font: { family: 'DM Mono' } }, grid: { display: false } },
+            y: { ticks: { color: '#f8fafc', font: { family: 'DM Mono' } }, grid: { color: '#334155' } }
+          }
+        }
+      });
+    }
+
+    // Evento de Filtro / Pesquisa Dinâmica
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+      const busca = e.target.value.toLowerCase();
+      const dadosFiltrados = dadosTabela.filter(item => {
+        return item.comprador.toLowerCase().includes(busca) ||
+               item.fornecedor.toLowerCase().includes(busca) ||
+               item.descricao.toLowerCase().includes(busca) ||
+               item.ordem.toLowerCase().includes(busca) ||
+               item.item.toLowerCase().includes(busca);
+      });
+      renderizarTabela(dadosFiltrados);
+    });
+
+    // Inicializa a chamada na abertura da página
+    buscarDados();
+  </script>
+</body>
+</html>
